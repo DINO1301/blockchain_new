@@ -122,9 +122,6 @@ const Footer = () => {
 
       <div className="max-w-[1400px] mx-auto px-6 mt-16 pt-8 border-t border-gray-800 text-center">
         <p className="text-[10px] leading-relaxed">
-          © 2024 Công ty Cổ phần Dược phẩm MediTrack. Số ĐKKD 0315275368 cấp ngày 17/09/2018 tại Sở Kế hoạch Đầu tư TP.HCM<br/>
-          Địa chỉ: 379-381 Hai Bà Trưng, P. Võ Thị Sáu, Q.3, TP. Hồ Chí Minh. Số điện thoại: (028)73023456. Email: hỗ trợ@meditrack.vn<br/>
-          Người quản lý nội dung: Nguyễn Trung Hiếu
         </p>
       </div>
     </footer>
