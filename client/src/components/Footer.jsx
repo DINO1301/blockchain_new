@@ -120,10 +120,6 @@ const Footer = () => {
         </div>
       </div>
 
-      <div className="max-w-[1400px] mx-auto px-6 mt-16 pt-8 border-t border-gray-800 text-center">
-        <p className="text-[10px] leading-relaxed">
-        </p>
-      </div>
     </footer>
   );
 };
