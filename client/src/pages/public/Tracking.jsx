@@ -1,15 +1,18 @@
-import React, { useState, useContext, useEffect } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import React, { useState, useContext, useEffect, useCallback } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Web3Context } from '../../context/Web3Context';
+import { useAuth } from '../../context/AuthContext';
 import { supabase } from '../../services/supabase';
-import { Search, Package, MapPin, Clock, User, CheckCircle2, Loader2, FileText, Image as LucideImage, ExternalLink, QrCode, Map as MapIcon } from 'lucide-react';
+import { Search, Package, MapPin, Clock, User, CheckCircle2, Loader2, FileText, Image as LucideImage, ExternalLink, QrCode, Map as MapIcon, ShieldCheck, RotateCcw } from 'lucide-react';
 import { ethers } from 'ethers';
 import { CONTRACT_ADDRESS, CONTRACT_ABI } from '../../utils/constants';
 import JourneyMap from '../../components/JourneyMap';
 
 const Tracking = () => {
   const { contract } = useContext(Web3Context);
+  const { user } = useAuth();
   const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
   
   const [searchId, setSearchId] = useState('');
   const [activeTab, setActiveTab] = useState('timeline'); // 'timeline' hoặc 'docs'
@@ -19,8 +22,23 @@ const Tracking = () => {
   const [docs, setDocs] = useState([]); // Danh sách URL giấy tờ
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [reverification, setReverification] = useState(null);
+  const [reverificationLoaded, setReverificationLoaded] = useState(false);
+  const [submittingReverification, setSubmittingReverification] = useState(false);
+  const [reverificationError, setReverificationError] = useState('');
 
-  const fetchFullData = async (id) => {
+  const fetchReverificationStatus = useCallback(async (batchId) => {
+    const { data, error: statusError } = await supabase
+      .from('batch_reverification_status')
+      .select('*')
+      .eq('batch_code', batchId)
+      .maybeSingle();
+
+    if (statusError) throw statusError;
+    setReverification(data || null);
+  }, []);
+
+  const fetchFullData = useCallback(async (id) => {
     if (!id || id.trim() === "") return;
     
     setLoading(true);
@@ -29,6 +47,9 @@ const Tracking = () => {
     setProductDetails(null);
     setTimeline([]);
     setDocs([]);
+    setReverification(null);
+    setReverificationLoaded(false);
+    setReverificationError('');
 
     try {
       let activeContract = contract;
@@ -58,13 +79,13 @@ const Tracking = () => {
       let history = [];
       try {
         history = await activeContract.getBatchTimeline(numericId);
-      } catch (e) { console.log("Lô này chưa có lịch sử"); }
+      } catch { console.log("Lô này chưa có lịch sử"); }
 
       // 3. Lấy Giấy tờ
       let docUrls = [];
       try {
         docUrls = await activeContract.getBatchDocuments(numericId);
-      } catch (e) { console.error("Lô này chưa có giấy tờ"); }
+      } catch { console.error("Lô này chưa có giấy tờ"); }
 
       // 4. Lấy dữ liệu từ Supabase (Ảnh mẫu sản phẩm)
       try {
@@ -92,6 +113,14 @@ const Tracking = () => {
       });
       setTimeline(history);
       setDocs(docUrls);
+      try {
+        await fetchReverificationStatus(numericId.toString());
+      } catch (statusErr) {
+        console.warn('Không tải được trạng thái kiểm tra lại:', statusErr);
+        setReverificationError('Chưa tải được trạng thái kiểm tra lại thông tin.');
+      } finally {
+        setReverificationLoaded(true);
+      }
 
     } catch (err) {
       console.error("LỖI TRA CỨU:", err);
@@ -112,11 +141,65 @@ const Tracking = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [contract, fetchReverificationStatus]);
 
   const handleSearch = (e) => {
     e.preventDefault();
     if (searchId) fetchFullData(searchId);
+  };
+
+  const handleRequestReverification = async () => {
+    if (!user) {
+      navigate('/login');
+      return;
+    }
+
+    if (!batchData || reverification?.status === 'pending') return;
+
+    setSubmittingReverification(true);
+    setReverificationError('');
+    try {
+      const timelineSnapshot = timeline.map((event) => ({
+        description: event.description ?? event[0] ?? '',
+        timestamp: String(event.timestamp ?? event[1] ?? ''),
+        actor: event.actor ?? event[2] ?? ''
+      }));
+      const productSnapshot = productDetails ? {
+        name: productDetails.name,
+        brand: productDetails.brand,
+        country: productDetails.country,
+        category: productDetails.category,
+        sub_category: productDetails.sub_category,
+        image_url: productDetails.image_url
+      } : null;
+
+      const { error: insertError } = await supabase
+        .from('batch_reverification_requests')
+        .insert([{
+          batch_code: batchData.id,
+          requester_id: user.id,
+          requester_name: user.full_name || user.email || 'Người dùng',
+          batch_snapshot: {
+            batch: batchData,
+            product: productSnapshot,
+            timeline: timelineSnapshot,
+            documents: Array.from(docs || [])
+          }
+        }]);
+
+      if (insertError) throw insertError;
+      setReverification({
+        batch_code: batchData.id,
+        status: 'pending',
+        rejection_note: null,
+        reviewed_at: null
+      });
+    } catch (requestError) {
+      console.error('Lỗi gửi yêu cầu kiểm tra lại:', requestError);
+      setReverificationError(requestError.message || 'Không gửi được yêu cầu. Vui lòng thử lại.');
+    } finally {
+      setSubmittingReverification(false);
+    }
   };
 
   // Helper: Format ngày tháng từ Timestamp Blockchain
@@ -128,7 +211,7 @@ const Tracking = () => {
         day: '2-digit', month: '2-digit', year: 'numeric',
         hour: '2-digit', minute: '2-digit'
       });
-    } catch (e) {
+    } catch {
       return "N/A";
     }
   };
@@ -139,7 +222,7 @@ const Tracking = () => {
       setSearchId(idFromUrl);
       fetchFullData(idFromUrl);
     }
-  }, [searchParams]); // Chỉ chạy khi URL có ID, không đợi MetaMask nữa
+  }, [searchParams, fetchFullData]); // Chỉ chạy khi URL có ID, không đợi MetaMask nữa
 
   return (
     <div className="max-w-8xl mx-auto p-4 sm:p-6 pb-20 xl:justify-items-center">
@@ -211,16 +294,57 @@ const Tracking = () => {
                   </p>
                 </div>
 
-                <div className="flex items-center justify-between p-3 bg-green-50 rounded-xl border border-green-100">
-                  <div>
-                    <p className="text-[9px] text-green-600 uppercase font-black mb-1 tracking-wider">Trạng thái lô</p>
-                    <span className="text-xs font-bold text-green-700">
-                      {batchData.status === 0 ? "Đã sản xuất" : batchData.status === 1 ? "Đã kiểm định" : batchData.status === 2 ? "Đang vận chuyển" : "Đã giao hàng"}
-                    </span>
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between p-3 bg-green-50 rounded-xl border border-green-100">
+                    <div>
+                      <p className="text-[9px] text-green-600 uppercase font-black mb-1 tracking-wider">Trạng thái lô</p>
+                      <span className="text-xs font-bold text-green-700">
+                        {batchData.status === 0 ? "Đã sản xuất" : batchData.status === 1 ? "Đã kiểm định" : batchData.status === 2 ? "Đang vận chuyển" : "Đã giao hàng"}
+                      </span>
+                    </div>
+                    <div className="bg-white p-1.5 rounded-lg text-green-500 shadow-sm">
+                      <CheckCircle2 size={16} />
+                    </div>
                   </div>
-                  <div className="bg-white p-1.5 rounded-lg text-green-500 shadow-sm">
-                    <CheckCircle2 size={16} />
-                  </div>
+
+                  {reverification?.status === 'approved' && (
+                    <div className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-emerald-800">
+                      <ShieldCheck size={16} className="mt-0.5 shrink-0" />
+                      <p className="text-xs font-bold">Đã kiểm duyệt lại thông tin</p>
+                    </div>
+                  )}
+                  {reverification?.status === 'pending' && (
+                    <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs font-bold text-amber-800">
+                      Yêu cầu kiểm tra lại đang chờ admin xét duyệt.
+                    </div>
+                  )}
+                  {reverification?.status === 'rejected' && reverification.rejection_note && (
+                    <div className="rounded-xl border border-red-200 bg-red-50 p-3">
+                      <p className="mb-1 text-[9px] font-black uppercase tracking-wider text-red-600">Thông tin cần chỉnh sửa</p>
+                      <p className="whitespace-pre-wrap text-xs font-semibold text-red-800">{reverification.rejection_note}</p>
+                    </div>
+                  )}
+                  {reverificationError && (
+                    <p className="text-xs font-medium text-red-600">{reverificationError}</p>
+                  )}
+                  {!reverificationLoaded && (
+                    <p className="text-xs font-medium text-gray-500">Đang tải trạng thái yêu cầu...</p>
+                  )}
+                  {reverificationLoaded && reverification?.status !== 'pending' && (
+                    <button
+                      type="button"
+                      onClick={handleRequestReverification}
+                      disabled={submittingReverification}
+                      className="flex w-full items-center justify-center gap-2 rounded-xl border border-blue-100 bg-blue-50 px-3 py-2.5 text-xs font-bold text-blue-700 transition hover:border-blue-200 hover:bg-blue-100 disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                      {submittingReverification
+                        ? <Loader2 size={15} className="animate-spin" />
+                        : <RotateCcw size={15} />}
+                      {reverification?.status === 'approved'
+                        ? 'Yêu cầu kiểm tra lại lần nữa'
+                        : 'Yêu cầu kiểm tra lại thông tin'}
+                    </button>
+                  )}
                 </div>
               </div>
             </div>

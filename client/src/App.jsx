@@ -23,6 +23,7 @@ import ProductManager from './pages/admin/ProductManager';
 import ProductList from './pages/admin/ProductList';
 import UserManager from './pages/admin/UserManager';
 import PreBlockchainReview from './pages/admin/PreBlockchainReview';
+import BatchReverification from './pages/admin/BatchReverification';
 import Chatbot from './components/Chatbot';
 import Footer from './components/Footer';
 
@@ -90,6 +91,7 @@ function App() {
                 <Link to="/admin/dashboard" className={navClass('/admin/dashboard')}>Sản xuất</Link>
                 <Link to="/admin/inventory" className={navClass('/admin/inventory')}>Kho hàng</Link>
                 <Link to="/admin/review" className={navClass('/admin/review')}>Kiểm duyệt</Link>
+                <Link to="/admin/batch-reverification" className={navClass('/admin/batch-reverification')}>Duyệt lại</Link>
                 <Link to="/admin/products" className={navClass('/admin/products')}>Sản phẩm</Link>
                 <Link to="/admin/users" className={navClass('/admin/users')}>Người dùng</Link>
               </div>
@@ -139,6 +141,7 @@ function App() {
                 <Link to="/admin/dashboard" className={mobileNavClass('/admin/dashboard')} onClick={closeMenu}>Sản xuất</Link>
                 <Link to="/admin/inventory" className={mobileNavClass('/admin/inventory')} onClick={closeMenu}>Kho hàng</Link>
                 <Link to="/admin/review" className={mobileNavClass('/admin/review')} onClick={closeMenu}>Kiểm duyệt</Link>
+                <Link to="/admin/batch-reverification" className={mobileNavClass('/admin/batch-reverification')} onClick={closeMenu}>Kiểm tra lại lô</Link>
                 <Link to="/admin/products" className={mobileNavClass('/admin/products')} onClick={closeMenu}>Sản phẩm</Link>
                 <Link to="/admin/users" className={mobileNavClass('/admin/users')} onClick={closeMenu}>Người dùng</Link>
               </div>
@@ -157,6 +160,7 @@ function App() {
           <Route path="/admin/dashboard" element={<ProtectedRoute allowedRoles={['admin', 'admin_on_chain']}><AdminDashboard /></ProtectedRoute>} />
           <Route path="/admin/inventory" element={<ProtectedRoute allowedRoles={['admin', 'lab', 'admin_on_chain']}><Inventory /></ProtectedRoute>} />
           <Route path="/admin/review" element={<ProtectedRoute allowedRoles={['admin', 'lab', 'admin_on_chain']}><PreBlockchainReview /></ProtectedRoute>} />
+          <Route path="/admin/batch-reverification" element={<ProtectedRoute allowedRoles={['admin', 'admin_on_chain']}><BatchReverification /></ProtectedRoute>} />
           <Route path="/profile" element={<ProtectedRoute allowedRoles={['user', 'admin', 'lab', 'admin_on_chain']}><Profile /></ProtectedRoute>} />
           <Route path="/admin/products" element={<ProtectedRoute allowedRoles={['admin', 'admin_on_chain']}><ProductList /></ProtectedRoute>} />
           <Route path="/admin/products/new" element={<ProtectedRoute allowedRoles={['admin', 'admin_on_chain']}><ProductManager /></ProtectedRoute>} />

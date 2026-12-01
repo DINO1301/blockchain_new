@@ -3,7 +3,6 @@ import { MapContainer, TileLayer, Marker, Popup, Polyline, Tooltip } from 'react
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { Package, Truck, MapPin, CheckCircle2, Factory, Clock, User } from 'lucide-react';
-import { renderToString } from 'react-dom/server';
 
 // Fix icon issue in Leaflet with React
 import markerIcon2x from 'leaflet/dist/images/marker-icon-2x.png';
@@ -51,7 +50,6 @@ const JourneyMap = ({ timeline }) => {
     // Airports
     "Nội Bài": [21.2187, 105.8042],
     "Tân Sơn Nhất": [10.8185, 106.6588],
-    "Đà Nẵng": [16.0471, 108.1978],
     "Cam Ranh": [11.9977, 109.2186],
     "Phú Quốc": [10.1720, 103.9800],
     "Vinh": [18.7350, 105.6700],
